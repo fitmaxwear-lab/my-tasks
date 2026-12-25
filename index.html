@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Tasks</title><link rel="manifest" href="app.json"><meta name="theme-color" content="#0f5e59">
+<style>
+:root{--bg:#f2f5f4;--card:#fff;--ink:#14201f;--mute:#5d6b69;--acc:#0f5e59;--on:#fff;--line:#d8e0de;--late:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#18211f;--ink:#e8efed;--mute:#9aaba8;--acc:#63cfc3;--on:#06201d;--line:#2b3936;--late:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:520px;margin:auto;padding:20px 16px}h1{margin:0;font-size:1.7rem}p{margin:4px 0;color:var(--mute)}
+form,.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.tabs{display:flex;gap:8px;margin-top:12px}.tabs button{flex:1}button[aria-pressed=true]{background:var(--acc);color:var(--on)}[hidden]{display:none!important}select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:8px}input,textarea{width:100%;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:9px;padding:10px;margin-bottom:8px}
+.two{display:flex;gap:8px}button,a.b{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:9px;padding:8px 12px;text-decoration:none}
+.p{width:100%;background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700;padding:12px}
+.item h3{margin:0;font-size:1.05rem}.item p{white-space:pre-wrap;overflow-wrap:anywhere}.done h3{text-decoration:line-through;color:var(--mute)}
+.late .when{color:var(--late);font-weight:700}.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#ring{position:fixed;inset:0;background:var(--acc);color:var(--on);display:flex;flex-direction:column;justify-content:center;gap:20px;padding:30px;text-align:center;font-size:1.5rem}
+#ring[hidden]{display:none}#ring button{background:var(--card)}
+</style></head><body><main>
+<h1>My Tasks</h1><p id="count"></p>
+<div class="tabs"><button id="tk" aria-pressed="true">Tasks</button><button id="lg" aria-pressed="false">Work diary</button></div><form id="f"><input id="t" placeholder="What do you need to do?" required aria-label="Task">
+<textarea id="n" rows="2" placeholder="Notes (optional)" aria-label="Notes"></textarea>
+<div class="two"><input id="d" type="date" aria-label="Date"><input id="h" type="time" aria-label="Time"></div>
+<div id="rem"><select id="m" aria-label="Reminder type"><option value="ring">Alarm with ringtone</option><option value="quiet">Silent notification (no sound)</option></select>
+<p>Own ringtone (optional, small audio file)</p><input id="tone" type="file" accept="audio/*"></div>
+<button class="p" id="sv">Save task</button></form><input id="q" type="search" placeholder="Search" aria-label="Search" style="margin-top:12px"><input id="mo" type="month" aria-label="Month" hidden><div id="list"></div></main>
+<div id="ring" hidden><strong id="rt"></strong><button id="stop">OK</button></div>
+<script>
+var K='mytasks',R='mytasks-tone',items=[],ac,beep,player,diary=false;
+try{items=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+function $(i){return document.getElementById(i)}
+function save(){try{localStorage.setItem(K,JSON.stringify(items))}catch(e){alert('Could not save on this phone')}}
+function due(x){return x.d?new Date(x.d+'T'+(x.h||'09:00')).getTime():0}
+function el(tag,text,cls){var e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function cal(x){function f(ms){var a=new Date(ms),z=function(v){return String(v).padStart(2,'0')};return ''+a.getFullYear()+z(a.getMonth()+1)+z(a.getDate())+'T'+z(a.getHours())+z(a.getMinutes())+'00'}
+return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(x.t)+'&details='+encodeURIComponent(x.n)+'&dates='+f(due(x))+'/'+f(due(x)+9e5)}
+function draw(){var L=$('list');L.textContent='';
+items.sort(function(a,b){return a.done-b.done||(due(a)||9e15)-(due(b)||9e15)});
+var q=$('q').value.toLowerCase(),mo=$('mo').value;
+var show=items.filter(function(x){return!!x.log==diary&&(x.t+' '+x.n).toLowerCase().includes(q)&&(!diary||!mo||x.d.slice(0,7)==mo)});
+if(diary)show.sort(function(a,b){return due(b)-due(a)});
+$('count').textContent=diary?show.length+' entries':items.filter(function(x){return!x.done&&!x.log}).length+' pending';
+show.forEach(function(x){var c=el('div','','item'+(x.done?' done':!x.log&&due(x)&&due(x)<Date.now()?' late':''));c.append(el('h3',x.t));
+if(x.n)c.append(el('p',x.n));if(x.d)c.append(el('p',new Date(due(x)).toLocaleString([], {weekday:'short',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'}),'when'));
+var a=el('div','','acts'),ok=el('button',x.done?'Undo':'Done'),del=el('button','Delete');
+ok.onclick=function(){x.done=!x.done;save();draw()};
+del.onclick=function(){if(del.textContent=='Delete'){del.textContent='Tap again to delete';return}items.splice(items.indexOf(x),1);save();draw()};
+if(!x.log)a.append(ok);a.append(del);if(x.d&&!x.done&&!x.log){var g=el('a','Add phone reminder','b');g.href=cal(x);g.target='_blank';a.append(g)}
+c.append(a);L.append(c)})}
+document.addEventListener('click',function(){if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)()});
+function tone(){if(navigator.vibrate)navigator.vibrate(400);if(!ac)return;var o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();o.stop(ac.currentTime+.4)}
+$('f').onsubmit=function(e){e.preventDefault();var d=$('d').value,h=$('h').value;
+if(h&&!d){var a=new Date();d=new Date(a-a.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+var x={t:$('t').value,n:$('n').value,d:d,h:h,done:false,log:diary,m:$('m').value};x.rang=!!due(x)&&due(x)<Date.now();items.push(x);save();this.reset();stamp();draw()};
+function stamp(){if(!diary)return;var a=new Date(),s=new Date(a-a.getTimezoneOffset()*6e4).toISOString();$('d').value=s.slice(0,10);$('h').value=s.slice(11,16)}
+function tab(v){diary=v;$('f').reset();$('tk').setAttribute('aria-pressed',!v);$('lg').setAttribute('aria-pressed',v);
+$('rem').hidden=v;$('mo').hidden=!v;$('t').placeholder=v?'What work did you do?':'What do you need to do?';$('sv').textContent=v?'Save to diary':'Save task';stamp();draw()}
+$('tk').onclick=function(){tab(false)};$('lg').onclick=function(){tab(true)};$('q').oninput=draw;$('mo').oninput=draw;
+$('tone').onchange=function(){var file=this.files[0];if(!file)return;var r=new FileReader();
+r.onload=function(){try{localStorage.setItem(R,r.result);alert('Ringtone saved')}catch(e){alert('File is too big. Choose a smaller one.')}};r.readAsDataURL(file)};
+function startRing(){var u=null;try{u=localStorage.getItem(R)}catch(e){}
+if(u){player=new Audio(u);player.loop=true;player.play().catch(function(){player=null;tone()})}else tone();
+beep=setInterval(function(){if(!player)tone()},1000)}
+$('stop').onclick=function(){clearInterval(beep);beep=null;if(player){player.pause();player=null}$('ring').hidden=true;draw()};
+setInterval(function(){if(beep)return;var x=items.find(function(i){return!i.done&&!i.rang&&!i.log&&due(i)&&due(i)<=Date.now()});if(!x)return;
+x.rang=true;save();$('rt').textContent=x.t;$('ring').hidden=false;if(x.m=='quiet')beep=1;else startRing()},5000);
+draw();
+</script></body></html>
